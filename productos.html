@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Productos | Spuff Store</title>
+  <meta name="description" content="Catálogo de vapers de Spuff Store. Sumá productos a tu pedido y enviálo por WhatsApp.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js"></script>
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="container nav">
+      <a href="index.html" class="logo">Spuff<span>Store</span></a>
+      <ul class="nav-links">
+        <li><a href="index.html">Inicio</a></li>
+        <li><a href="productos.html" aria-current="page">Productos</a></li>
+        <li><a href="contacto.html">Contacto</a></li>
+      </ul>
+      <div class="nav-actions">
+        <button class="cart-btn" data-cart-open aria-label="Abrir pedido">🛒 <span class="cart-label">Pedido</span> <span class="cart-count" id="cart-count">0</span></button>
+        <button class="nav-toggle" aria-label="Abrir menú" aria-expanded="false">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <div class="page-head">
+        <h1 class="reveal">Productos</h1>
+        <p class="reveal" style="--d:.08s">Sumá lo que quieras a tu pedido y enviálo por WhatsApp. No se paga online.</p>
+        <div class="discount-note reveal" style="--d:.16s">
+          <span>3 productos: 5% OFF</span>
+          <span>5 o más: 10% OFF</span>
+        </div>
+      </div>
+
+      <!-- Los productos se editan en el array PRODUCTS de script.js -->
+      <div class="page-products">
+        <div class="products" data-products></div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p class="warn">Producto para mayores de 18 años</p>
+      <p>© <span id="year">2026</span> Spuff Store · <a href="https://www.instagram.com/Spuff_Store" target="_blank" rel="noopener">@Spuff_Store</a></p>
+    </div>
+  </footer>
+
+</body>
+</html>

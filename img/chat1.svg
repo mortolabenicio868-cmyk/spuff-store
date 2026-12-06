@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 560">
+  <rect width="360" height="560" fill="#0b141a"/>
+  <rect width="360" height="56" fill="#1f2c34"/>
+  <circle cx="34" cy="28" r="16" fill="#2a3942"/>
+  <rect x="60" y="18" width="110" height="10" rx="5" fill="#e9edef" opacity=".85"/>
+  <rect x="60" y="34" width="60" height="7" rx="3.5" fill="#8696a0" opacity=".7"/>
+  <g font-family="Arial, sans-serif" font-size="14">
+    <rect x="16" y="90" width="230" height="40" rx="10" fill="#202c33"/><text x="30" y="115" fill="#e9edef">Hola! Me llego el pedido</text>
+    <rect x="104" y="150" width="240" height="40" rx="10" fill="#0b3d5c"/><text x="118" y="175" fill="#e9edef">Todo perfecto, gracias!</text>
+    <rect x="16" y="210" width="270" height="40" rx="10" fill="#202c33"/><text x="30" y="235" fill="#e9edef">Genial! Cualquier cosa avisame</text>
+  </g>
+  <g transform="rotate(-28 180 400)">
+    <rect x="-20" y="372" width="400" height="56" fill="#38b6ff" opacity=".92"/>
+    <text x="180" y="408" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="20" fill="#07090d">IMAGEN DE EJEMPLO</text>
+  </g>
+</svg>
