@@ -299,16 +299,26 @@ html.has-promo .site-header { top: 64px; }   /* así la barra no tapa el encabez
 .hero { position: relative; overflow: hidden; text-align: center; padding: 120px 0 100px; }
 .hero-bg { position: absolute; inset: -20% 0; pointer-events: none; }
 .hero-bg .layer { position: absolute; inset: 0; will-change: transform; }
-.blob {
+
+/* ---------- Humo azul de fondo (canvas, lo dibuja script.js) ----------
+   Siempre detrás del contenido. La opacidad del conjunto está limitada a 0.5. */
+.has-smoke { position: relative; overflow: hidden; isolation: isolate; }
+.smoke-canvas {
   position: absolute;
-  border-radius: 50%;
-  filter: blur(90px);
-  background: var(--accent);
-  animation: drift 14s ease-in-out infinite alternate;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  opacity: .5;                       /* tope de opacidad del humo */
 }
-.b1 { width: 420px; height: 420px; top: 10%; left: 8%; opacity: .22; }
-.b2 { width: 340px; height: 340px; top: 35%; right: 6%; opacity: .14; animation-delay: -6s; }
-@keyframes drift { to { transform: translate(40px, -30px) scale(1.12); } }
+/* En la portada el humo se aclara detrás del título y los botones, para que se lean bien */
+.smoke-hero {
+  -webkit-mask-image: radial-gradient(ellipse 55% 45% at 50% 50%, rgba(0, 0, 0, .3), #000 85%);
+  mask-image: radial-gradient(ellipse 55% 45% at 50% 50%, rgba(0, 0, 0, .3), #000 85%);
+}
+.has-smoke > .container, .has-smoke > .hero-bg { position: relative; z-index: 1; }
+.has-smoke > .hero-bg { position: absolute; }
 .layer.grid {
   background-image:
     linear-gradient(var(--border) 1px, transparent 1px),

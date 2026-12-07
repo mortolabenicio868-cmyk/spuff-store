@@ -28,6 +28,10 @@ const PROMO_MESSAGES = ["{DESCUENTOS}", "Envíos a todo el país", "Pagá por tr
 // true = los mensajes rotan. false = queda fijo solo el primero.
 const PROMO_ROTATE = true;
 
+// Humo azul animado de fondo (portada y productos del inicio).
+// false = se apaga del todo, sin tocar nada más.
+const SHOW_BG_ANIMATION = true;
+
 // Sección "Lo que dicen nuestros clientes" (index.html).
 // Dejala en false mientras las capturas sean de ejemplo.
 // Activala (true) SOLO cuando pongas capturas REALES de clientes, con su permiso.
@@ -372,6 +376,145 @@ function setupCounters() {
     entries.forEach((en) => { if (en.isIntersecting) { run(en.target); io.unobserve(en.target); } });
   }, { threshold: 0.5 });
   els.forEach((el) => io.observe(el));
+}
+
+/* ───────────── HUMO AZUL DE FONDO (canvas) ─────────────
+   Un <canvas data-smoke> por sección. Cada bocanada es un "sprite" (nube irregular hecha
+   con manchas difusas) que sube, ondula, gira, crece y se disuelve.
+   Se apaga con SHOW_BG_ANIMATION = false o si el usuario pidió reducir movimiento.
+   Se pausa con la pestaña oculta o cuando la sección no está en pantalla. */
+
+function setupSmoke() {
+  const canvases = $$("canvas[data-smoke]");
+  if (!canvases.length) return;
+  if (!SHOW_BG_ANIMATION || REDUCE) { canvases.forEach((c) => c.remove()); return; }   // no dibuja nada
+
+  const SPAWN_MS = 420;                            // nace una bocanada cada 420 ms
+  const mobileQuery = window.matchMedia("(max-width: 600px)");
+  const maxParts = () => (mobileQuery.matches ? 12 : 26);
+  const rnd = (a, b) => a + Math.random() * (b - a);
+
+  // 6 sprites de 160x160: nubes irregulares de 9 a 13 manchas (no círculos)
+  const S = 160;
+  const sprites = Array.from({ length: 6 }, () => {
+    const c = document.createElement("canvas");
+    c.width = c.height = S;
+    const g = c.getContext("2d");
+    const n = 9 + Math.floor(Math.random() * 5);
+    for (let i = 0; i < n; i++) {
+      const r = rnd(18, 46);
+      const x = S / 2 + rnd(-1, 1) * (S / 2 - r) * 0.85;
+      const y = S / 2 + rnd(-1, 1) * (S / 2 - r) * 0.85;
+      const grad = g.createRadialGradient(x, y, 0, x, y, r);
+      grad.addColorStop(0, "rgba(56,182,255,0.5)");
+      grad.addColorStop(0.6, "rgba(56,182,255,0.18)");
+      grad.addColorStop(1, "rgba(56,182,255,0)");
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
+    }
+    return c;
+  });
+
+  const scenes = canvases.map((cv) => ({ cv, ctx: cv.getContext("2d"), w: 0, h: 0, parts: [], spawn: 0, visible: false }));
+
+  function resize(sc) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);   // máximo 2 para no gastar de más
+    const r = sc.cv.getBoundingClientRect();
+    sc.w = r.width; sc.h = r.height;
+    sc.cv.width = Math.max(1, Math.round(r.width * dpr));
+    sc.cv.height = Math.max(1, Math.round(r.height * dpr));
+    sc.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  // Una bocanada. progress = qué tanto ya subió (para arrancar con algunas en camino).
+  function makePart(sc, progress) {
+    const near = Math.random() < 0.4;              // 40% cercanas / 60% lejanas
+    const size = near ? rnd(150, 230) : rnd(80, 140);
+    const grow = near ? rnd(1.5, 1.9) : rnd(1.3, 1.6);   // tamaño final / inicial
+    const speed = near ? rnd(34, 50) : rnd(16, 26);      // px por segundo
+    const travel = sc.h + size * (1 + grow) / 2;          // desde abajo del borde hasta salir arriba
+    const life = travel / speed;
+    return {
+      near, size, grow, travel, life, t: progress * life,
+      sprite: sprites[Math.floor(Math.random() * sprites.length)],
+      x: rnd(0, sc.w), y0: sc.h + size / 2,
+      sway: rnd(18, 46), swayHz: rnd(0.06, 0.14), phase: rnd(0, Math.PI * 2),
+      rot: rnd(0, Math.PI * 2), spin: rnd(-0.12, 0.12),
+      alpha: near ? 0.9 : 0.6
+    };
+  }
+
+  function draw(sc, p) {
+    const prog = p.t / p.life;
+    const s = p.size * (1 + (p.grow - 1) * prog);
+    const x = p.x + Math.sin(p.phase + p.t * p.swayHz * Math.PI * 2) * p.sway;
+    const y = p.y0 - prog * p.travel;
+    sc.ctx.globalAlpha = p.alpha * Math.sin(Math.PI * prog);   // aparece y se disuelve suave
+    sc.ctx.save();
+    sc.ctx.translate(x, y);
+    sc.ctx.rotate(p.rot + p.spin * p.t);
+    sc.ctx.drawImage(p.sprite, -s / 2, -s / 2, s, s);
+    sc.ctx.restore();
+  }
+
+  function step(sc, dt) {
+    sc.spawn += dt * 1000;
+    while (sc.spawn >= SPAWN_MS) {
+      sc.spawn -= SPAWN_MS;
+      if (sc.parts.length < maxParts()) sc.parts.push(makePart(sc, 0));
+    }
+    sc.parts.forEach((p) => { p.t += dt; });
+    sc.parts = sc.parts.filter((p) => p.t < p.life);
+    sc.ctx.clearRect(0, 0, sc.w, sc.h);
+    sc.parts.forEach((p) => { if (!p.near) draw(sc, p); });   // primero las lejanas
+    sc.parts.forEach((p) => { if (p.near) draw(sc, p); });    // encima las cercanas
+    sc.ctx.globalAlpha = 1;
+  }
+
+  let raf = 0, last = 0;
+  const running = () => !document.hidden && scenes.some((sc) => sc.visible);
+  function frame(now) {
+    const dt = Math.min(32, now - (last || now)) / 1000;    // delta limitado a 32 ms
+    last = now;
+    scenes.forEach((sc) => { if (sc.visible) step(sc, dt); });
+    raf = running() ? requestAnimationFrame(frame) : 0;
+  }
+  function start() { if (!raf && running()) { last = 0; raf = requestAnimationFrame(frame); } }
+
+  scenes.forEach((sc) => {
+    resize(sc);
+    const n = Math.round(maxParts() * 0.6);         // arranca con algunas ya subiendo
+    for (let i = 0; i < n; i++) sc.parts.push(makePart(sc, rnd(0.1, 0.85)));
+  });
+
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        const sc = scenes.find((s) => s.cv === en.target);
+        if (sc) sc.visible = en.isIntersecting;
+      });
+      start();
+    });
+    scenes.forEach((sc) => io.observe(sc.cv));
+  } else {
+    scenes.forEach((sc) => { sc.visible = true; });
+  }
+  document.addEventListener("visibilitychange", start);
+
+  let resizeTimer = 0;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      scenes.forEach((sc) => {
+        resize(sc);
+        sc.parts.forEach((p) => { if (p.x > sc.w) p.x = rnd(0, sc.w); });
+        if (sc.parts.length > maxParts()) sc.parts.length = maxParts();
+      });
+    }, 150);
+  });
+  start();
 }
 
 /* ───────────── PARALLAX SUAVE ───────────── */
@@ -958,6 +1101,7 @@ document.addEventListener("DOMContentLoaded", () => {
   setupWhatsAppLinks();
   setupCounters();
   setupParallax();
+  setupSmoke();
   setupPageTransitions();
   observeReveals();
   // Si se llegó con un ancla (ej: index.html#pack desde el botón "Armá tu pack"),

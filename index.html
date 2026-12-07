@@ -51,10 +51,10 @@
 
   <main>
     <!-- Portada con parallax -->
-    <section class="hero">
+    <section class="hero has-smoke">
+      <!-- Humo azul animado (lo dibuja script.js; se apaga con SHOW_BG_ANIMATION) -->
+      <canvas class="smoke-canvas smoke-hero" data-smoke aria-hidden="true"></canvas>
       <div class="hero-bg" aria-hidden="true">
-        <div class="layer" data-speed="0.25"><span class="blob b1"></span></div>
-        <div class="layer" data-speed="0.12"><span class="blob b2"></span></div>
         <div class="layer grid" data-speed="0.06"></div>
       </div>
       <div class="container hero-inner" data-speed="-0.05">
@@ -72,7 +72,8 @@
          Sus textos se editan en MARQUEE_ITEMS de script.js.) -->
 
     <!-- Productos (salen del array PRODUCTS de script.js) -->
-    <section class="section">
+    <section class="section has-smoke">
+      <canvas class="smoke-canvas" data-smoke aria-hidden="true"></canvas>
       <div class="container">
         <h2 class="section-title reveal">Elf Bar</h2>
         <p class="section-sub reveal">Pasá el mouse (o tocá la imagen en el celular) para ver el detalle.</p>
