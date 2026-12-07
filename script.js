@@ -12,13 +12,34 @@ const WHATSAPP_NUMBER = "5493765028184";
 // A dónde va el usuario si toca "Salir" en la verificación de edad.
 const EXIT_URL = "https://www.google.com";
 
-// Duración de la promo en horas (la cuenta regresiva se reinicia sola al llegar a 0).
-const PROMO_HOURS = 72;
+// Fin de la promo: fecha y hora FIJAS, con zona horaria de Argentina (-03:00).
+// Formato: "AAAA-MM-DDTHH:MM:00-03:00"  (ej: "2026-12-20T23:59:00-03:00").
+// IMPORTANTE: el contador NO debe reiniciarse solo, ni hay que correr la fecha cada vez
+// que termina. Un contador que vuelve a empezar hace creer que la oferta se acaba
+// cuando no es así: es publicidad engañosa.
+// Si la fecha ya pasó, o si dejás PROMO_END = "", las cajitas del contador se ocultan
+// solas y la barra muestra solo los mensajes.
+const PROMO_END = "2026-12-20T23:59:00-03:00";   // EJEMPLO: poné la fecha real de tu promo
 
-// Descuentos por cantidad de unidades (de mayor a menor).
+// Mensajes de la barra de promo. Rotan cada 5 segundos (con un fundido).
+// "{DESCUENTOS}" se reemplaza solo por el texto armado desde DISCOUNTS
+// (ej: "10% OFF con 3 productos · 15% OFF con 5 o más").
+const PROMO_MESSAGES = ["{DESCUENTOS}", "Envíos a todo el país", "Pagá por transferencia"];
+// true = los mensajes rotan. false = queda fijo solo el primero.
+const PROMO_ROTATE = true;
+
+// Sección "Lo que dicen nuestros clientes" (index.html).
+// Dejala en false mientras las capturas sean de ejemplo.
+// Activala (true) SOLO cuando pongas capturas REALES de clientes, con su permiso.
+const SHOW_TESTIMONIALS = false;
+
+// Descuentos por cantidad de unidades. ÚNICO lugar de edición:
+// de acá salen la barra de promo, el aviso de productos.html, la tarjeta de
+// "¿Por qué elegirnos?", el carrito, el pack (y su barra de progreso) y el mensaje de WhatsApp.
+// min = desde cuántas unidades; pct = porcentaje de descuento.
 const DISCOUNTS = [
-  { min: 5, pct: 10 },
-  { min: 3, pct: 5 }
+  { min: 5, pct: 15 },
+  { min: 3, pct: 10 }
 ];
 
 // Datos para el pago por transferencia (se muestran en el carrito).
@@ -51,18 +72,24 @@ const MARQUEE_ITEMS = ["Envíos a todo el país", "Pagá por transferencia", "Ma
    - specs:  lista corta de detalles
    - stock:  unidades disponibles (número).
              ► SE ACTUALIZA A MANO ACÁ y tiene que coincidir con tu stock REAL.
-             • 1 a 5  → la tarjeta muestra la etiqueta "Quedan N".
              • 0      → "Agotado", tarjeta atenuada y botón "Sin stock" (no se puede sumar).
-             • más de 5 (o si borrás el campo) → no muestra etiqueta.
+             • 1 a 5  → la tarjeta muestra la etiqueta "Quedan N".
+             • más de 5 → no muestra etiqueta.
+             • El carrito y el pack no dejan pedir más unidades que el stock
+               (avisan "Solo quedan N unidades").
+             • Si borrás el campo stock, el producto se puede pedir sin límite.
              Si dejás un número viejo, la web muestra información falsa: actualizalo cada vez que cambie tu stock.
-   TODOS ESTOS DATOS (y los números de stock) SON DE EJEMPLO. */
+   Las descripciones y specs son de ejemplo: ajustalas si hace falta. */
 const PRODUCTS = [
-  { id: "mango-ice",     name: "Ice King Mango",        price: 26000, img: "img/mango-ice.webp",     tag: "MÁS VENDIDO", stock: 12, // stock: EJEMPLO
-    desc: "Mango maduro con final helado.",                 specs: ["Descartable", "Sabor: mango + hielo", "Consultá stock"] },
-  { id: "sandia-ice",    name: "Ice King Sandía",       price: 26000, img: "img/rojo-ice.webp",      tag: "", stock: 12,            // stock: EJEMPLO
-    desc: "Sandía dulce con toque refrescante.",            specs: ["Descartable", "Sabor: sandía + hielo", "Consultá stock"] },
-  { id: "banana-pitaya", name: "Ice King Strawbanana", price: 17000, img: "img/banana-pitaya.webp", tag: "NUEVO", stock: 12,       // stock: EJEMPLO
-    desc: "Fresa y banana, dulce y cremosa.",           specs: ["Descartable", "Sabor: fresa + banana", "Consultá stock"] }
+  { id: "mango-ice",     name: "Ice King Mango",        price: 26000, img: "img/mango-ice.webp",     tag: "MÁS VENDIDO",
+    stock: 0, // ACTUALIZAR: poné tu stock real (mientras esté en 0 se ve "Agotado")
+    desc: "Mango maduro con final helado.",                 specs: ["Descartable", "Sabor: mango + hielo"] },
+  { id: "sandia-ice",    name: "Ice King Sandía",       price: 26000, img: "img/rojo-ice.webp",      tag: "",
+    stock: 0, // ACTUALIZAR: poné tu stock real (mientras esté en 0 se ve "Agotado")
+    desc: "Sandía dulce con toque refrescante.",            specs: ["Descartable", "Sabor: sandía + hielo"] },
+  { id: "banana-pitaya", name: "Ice King Strawbanana", price: 17000, img: "img/banana-pitaya.webp", tag: "NUEVO",
+    stock: 0, // ACTUALIZAR: poné tu stock real (mientras esté en 0 se ve "Agotado")
+    desc: "Fresa y banana, dulce y cremosa.",           specs: ["Descartable", "Sabor: fresa + banana"] }
 ];
 
 /* ───────────── PREGUNTAS FRECUENTES ─────────────
@@ -88,6 +115,8 @@ const FAQ = [
 /* ───────────── UTILIDADES ───────────── */
 
 const root = document.documentElement;
+// Las clases "js" y "age-lock" ya las pone un mini script en el <head> de cada página
+// (así no hay parpadeo aunque este archivo cargue con defer). Acá se repiten por las dudas.
 root.classList.add("js");                      // habilita las animaciones de aparición
 const REDUCE = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -145,33 +174,145 @@ function setupMenu() {
   });
 }
 
-/* ───────────── BARRA DE PROMO + CUENTA REGRESIVA ───────────── */
+/* ───────────── TEXTOS DE DESCUENTO (salen de DISCOUNTS) ───────────── */
+
+const tiersAsc = () => [...DISCOUNTS].sort((a, b) => a.min - b.min);
+
+// "3 productos" / "5 o más" (el escalón más alto siempre es "o más").
+function tierLabel(d, i, list) {
+  return i === list.length - 1 ? d.min + " o más" : d.min + (d.min === 1 ? " producto" : " productos");
+}
+// Una frase por escalón: ["10% OFF con 3 productos", "15% OFF con 5 o más"]
+const discountParts = () => tiersAsc().map((d, i, list) => d.pct + "% OFF con " + tierLabel(d, i, list));
+// Todo junto: "10% OFF con 3 productos · 15% OFF con 5 o más"
+const discountSummary = () => discountParts().join(" · ");
+
+// Completa los lugares del HTML marcados para mostrar descuentos.
+function fillDiscountTexts() {
+  const parts = discountParts();
+  // productos.html: una "pastilla" por escalón
+  $$("[data-discount-note]").forEach((box) => {
+    if (!parts.length) { box.remove(); return; }
+    box.innerHTML = parts.map((t) => "<span>" + esc(t) + "</span>").join("");
+  });
+  // Tarjeta "Descuento por cantidad": número animado = descuento máximo + texto completo
+  const tiers = tiersAsc();
+  const max = tiers.length ? tiers[tiers.length - 1].pct : 0;
+  $$("[data-discount-max]").forEach((el) => { el.dataset.count = max; });
+  $$("[data-discount-text]").forEach((el) => { el.textContent = discountSummary() + "."; });
+  if (!tiers.length) $$("[data-discount-card]").forEach((el) => el.remove());
+}
+
+/* ───────────── BARRA DE PROMO ─────────────
+   - Mensajes: PROMO_MESSAGES (rotan cada 5 s si PROMO_ROTATE = true; se pausan con el mouse encima).
+   - Cuenta regresiva hasta PROMO_END. La fecha es FIJA: el contador NO se reinicia solo.
+     Cuando la fecha pasó (o PROMO_END está vacío) las cajitas desaparecen y queda solo el mensaje.
+   - Botón "Armá tu pack": baja hasta #pack (o va a index.html#pack desde otra página). */
+
+const PROMO_ICON =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">' +
+    '<path d="M13.4 2.2 4.6 13.6h6.1l-1.3 8.2 9-11.6h-6.2z"/></svg>';
+
+// "20 de diciembre de 2026, 23:59 hs" (hora de Argentina)
+function promoDate(ms) {
+  try {
+    return new Date(ms).toLocaleString("es-AR", {
+      timeZone: "America/Argentina/Buenos_Aires", day: "numeric", month: "long",
+      year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false
+    }) + " hs";
+  } catch (e) { return new Date(ms).toLocaleString(); }
+}
 
 function setupPromo() {
+  try { localStorage.removeItem("spuff_promo_end"); } catch (e) {}   // borra el contador viejo de 72 hs
+
+  const msgs = PROMO_MESSAGES
+    .map((m) => String(m).replace("{DESCUENTOS}", discountSummary()).trim())
+    .filter(Boolean);
+  if (!msgs.length) return;                        // sin mensajes no hay barra
+
+  const end = PROMO_END ? new Date(PROMO_END).getTime() : NaN;
+  const live = !isNaN(end) && end > Date.now();    // vacía, inválida o vencida → sin contador
+
+  const box = (k, label) => '<span class="promo-box"><b data-cd="' + k + '">00</b><small>' + label + "</small></span>";
   const bar = document.createElement("div");
   bar.className = "promo-bar";
+  bar.setAttribute("role", "region");
+  bar.setAttribute("aria-label", "Promoción");
   bar.innerHTML =
-    "<span><strong>5% OFF</strong> con 3 productos · <strong>10% OFF</strong> con 5 o más</span>" +
-    '<span class="promo-timer">Termina en <b data-countdown>--:--:--</b></span>';
+    '<div class="container promo-inner">' +
+      '<span class="promo-icon" aria-hidden="true">' + PROMO_ICON + "</span>" +
+      '<div class="promo-text">' +
+        '<span class="promo-kicker">¡Aprovechá!</span>' +
+        '<span class="promo-msg" data-promo-msg>' + esc(msgs[0]) + "</span>" +
+      "</div>" +
+      (live
+        ? '<div class="promo-countdown" data-promo-cd>' +
+            '<span class="promo-ends" aria-hidden="true">Termina en</span>' +
+            // El contador visual no se lee en voz alta (cambiaría cada segundo):
+            // los lectores de pantalla leen solo la fecha fija de abajo.
+            '<span class="promo-boxes" aria-hidden="true">' +
+              box("h", "HS") + "<i>:</i>" + box("m", "MIN") + "<i>:</i>" + box("s", "SEG") +
+            "</span>" +
+            '<span class="sr-only">La promo termina el ' + esc(promoDate(end)) + "</span>" +
+          "</div>"
+        : "") +
+      '<a class="promo-cta" href="index.html#pack" data-promo-cta>Armá tu pack</a>' +
+    "</div>";
   document.body.prepend(bar);
+  root.classList.add("has-promo");                 // el CSS corre el encabezado para que no quede tapado
 
-  const KEY = "spuff_promo_end";
-  const span = PROMO_HOURS * 3600 * 1000;
-  let end = parseInt(store(KEY), 10);
-  const out = $("[data-countdown]", bar);
-  const pad = (n) => String(n).padStart(2, "0");
+  // Botón "Armá tu pack": en el inicio hace scroll suave; en otra página sigue el link a index.html#pack.
+  $("[data-promo-cta]", bar).addEventListener("click", (e) => {
+    const pack = document.getElementById("pack");
+    if (!pack) return;
+    e.preventDefault();
+    pack.scrollIntoView({ behavior: REDUCE ? "auto" : "smooth", block: "start" });
+    if (history.replaceState) history.replaceState(null, "", "#pack");
+  });
 
-  function tick() {
-    const now = Date.now();
-    if (!end || end <= now) {                  // se reinicia cuando termina
-      end = now + span;
-      store(KEY, String(end));
-    }
-    const left = Math.max(0, Math.floor((end - now) / 1000));
-    out.textContent = pad(Math.floor(left / 3600)) + ":" + pad(Math.floor((left % 3600) / 60)) + ":" + pad(left % 60);
+  // Cuenta regresiva (horas totales : minutos : segundos)
+  if (live) {
+    const cd = $("[data-promo-cd]", bar);
+    const out = { h: $('[data-cd="h"]', bar), m: $('[data-cd="m"]', bar), s: $('[data-cd="s"]', bar) };
+    const pad = (n) => String(n).padStart(2, "0");
+    let timer = 0;
+    const tick = () => {
+      const left = Math.floor((end - Date.now()) / 1000);
+      if (left <= 0) { cd.remove(); clearInterval(timer); return; }   // terminó: se oculta, NO se reinicia
+      out.h.textContent = pad(Math.floor(left / 3600));
+      out.m.textContent = pad(Math.floor((left % 3600) / 60));
+      const s = pad(left % 60);
+      if (out.s.textContent !== s) {
+        out.s.textContent = s;
+        if (!REDUCE) { out.s.classList.remove("tick"); void out.s.offsetWidth; out.s.classList.add("tick"); }
+      }
+    };
+    tick();
+    timer = setInterval(tick, 1000);
   }
-  tick();
-  setInterval(tick, 1000);
+
+  // Mensajes rotativos con fundido (sin rotación si el usuario pidió reducir movimiento)
+  if (PROMO_ROTATE && msgs.length > 1 && !REDUCE) {
+    const out = $("[data-promo-msg]", bar);
+    let i = 0, paused = false;
+    bar.addEventListener("mouseenter", () => { paused = true; });
+    bar.addEventListener("mouseleave", () => { paused = false; });
+    bar.addEventListener("focusin", () => { paused = true; });
+    bar.addEventListener("focusout", () => { paused = false; });
+    setInterval(() => {
+      if (paused || document.hidden) return;
+      i = (i + 1) % msgs.length;
+      out.classList.add("is-out");
+      setTimeout(() => { out.textContent = msgs[i]; out.classList.remove("is-out"); }, 350);
+    }, 5000);
+  }
+}
+
+/* ───────────── TESTIMONIOS (capturas de clientes) ───────────── */
+
+function setupTestimonials() {
+  $$("[data-testimonials]").forEach((s) => { s.hidden = !SHOW_TESTIMONIALS; });
 }
 
 /* ───────────── CINTA EN MOVIMIENTO ───────────── */
@@ -355,9 +496,15 @@ let cart = {};                                   // { idProducto: cantidad }
 function loadCart() {
   try {
     const saved = JSON.parse(store(CART_KEY) || "{}");
-    Object.keys(saved).forEach((id) => { if (PRODUCTS.some((p) => p.id === id && stockOf(p) > 0) && saved[id] > 0) cart[id] = saved[id] | 0; });
+    Object.keys(saved).forEach((id) => {
+      const p = PRODUCTS.find((x) => x.id === id);
+      const n = Math.min(saved[id] | 0, p ? stockOf(p) : 0);       // nunca más que el stock actual
+      if (n > 0) cart[id] = n;
+    });
   } catch (e) { cart = {}; }
 }
+// Aviso de stock: "Solo quedan 3 unidades" / "Solo queda 1 unidad"
+const stockMsg = (n) => (n === 1 ? "Solo queda 1 unidad" : "Solo quedan " + n + " unidades");
 const saveCart = () => store(CART_KEY, JSON.stringify(cart));
 const findProduct = (id) => PRODUCTS.find((p) => p.id === id);
 const cartUnits = () => Object.values(cart).reduce((a, b) => a + b, 0);
@@ -374,7 +521,8 @@ function totals() {
   return { units, subtotal, pct, discount, total: subtotal - discount };
 }
 function tierHint(units) {
-  const next = [...DISCOUNTS].sort((a, b) => a.min - b.min).find((d) => units < d.min);
+  if (!DISCOUNTS.length) return "";
+  const next = tiersAsc().find((d) => units < d.min);
   if (!next) return "¡Tenés el descuento máximo!";
   const missing = next.min - units;
   return "Sumá " + missing + (missing === 1 ? " producto más" : " productos más") + " y llevate " + next.pct + "% OFF";
@@ -432,26 +580,40 @@ function closeCart() {
   if (lastFocus) lastFocus.focus();
 }
 
+// Mensaje corto en el botón "Sumar al pedido" (vuelve solo al texto original).
+function flashButton(btn, text, ms) {
+  if (!btn || btn.dataset.busy) return;
+  btn.dataset.busy = "1";
+  const old = btn.textContent;
+  btn.textContent = text;
+  setTimeout(() => { btn.textContent = old; delete btn.dataset.busy; }, ms);
+}
+
 function addToCart(id, btn) {
   const prod = findProduct(id);
   if (!prod || stockOf(prod) <= 0) return;          // sin stock: no se puede sumar
+  const max = stockOf(prod);
+  if ((cart[id] || 0) >= max) {                     // ya tiene todo el stock en el pedido
+    flashButton(btn, stockMsg(max), 1800);
+    showCartNotice(stockMsg(max));
+    return;
+  }
   cart[id] = (cart[id] || 0) + 1;
   saveCart();
   renderCart();
   const badge = $("#cart-count");
   if (badge) { badge.classList.remove("bump"); void badge.offsetWidth; badge.classList.add("bump"); }
-  if (btn && !btn.dataset.busy) {                // feedback en el botón
-    btn.dataset.busy = "1";
-    const old = btn.textContent;
-    btn.textContent = "Agregado ✓";
-    setTimeout(() => { btn.textContent = old; delete btn.dataset.busy; }, 1100);
-  }
+  flashButton(btn, "Agregado ✓", 1100);             // feedback en el botón
 }
 function changeQty(id, delta) {
-  cart[id] = (cart[id] || 0) + delta;
+  const prod = findProduct(id);
+  const max = prod ? stockOf(prod) : 0;
+  const wanted = (cart[id] || 0) + delta;
+  cart[id] = Math.min(wanted, max);                 // se queda en el máximo disponible
   if (cart[id] <= 0) delete cart[id];
   saveCart();
   renderCart();
+  if (wanted > max) showCartNotice(stockMsg(max));
 }
 
 function renderCart() {
@@ -589,7 +751,6 @@ function sendOrder() {
    con todas las unidades del carrito). El pack no se guarda en ningún lado. */
 
 const pack = {};                                  // { idProducto: cantidad }
-const tiersAsc = () => [...DISCOUNTS].sort((a, b) => a.min - b.min);
 
 function packTotals() {
   const ids = Object.keys(pack);
@@ -600,9 +761,10 @@ function packTotals() {
   return { units, subtotal, pct, discount, total: subtotal - discount };
 }
 
-// Texto de la barra: "Sumá 2 más y llevás 5% OFF" / "¡Tenés 10% OFF!"
+// Texto de la barra del pack (sale de DISCOUNTS): "Sumá 2 más y llevás X% OFF" / "¡Tenés X% OFF!"
 function discountHint(units) {
   const tiers = tiersAsc();
+  if (!tiers.length) return "";
   const cur = [...tiers].reverse().find((d) => units >= d.min);
   const next = tiers.find((d) => units < d.min);
   if (!next) return "¡Tenés " + cur.pct + "% OFF!";
@@ -611,7 +773,12 @@ function discountHint(units) {
 }
 
 function renderPack() {
-  const tiers = tiersAsc(), top = tiers[tiers.length - 1].min;
+  const tiers = tiersAsc();
+  if (!tiers.length) {                             // sin descuentos el pack no tiene sentido: se oculta
+    $$("[data-pack]").forEach((box) => { (box.closest("section") || box).hidden = true; });
+    return;
+  }
+  const top = tiers[tiers.length - 1].min;
   $$("[data-pack]").forEach((box) => {
     const rows = PRODUCTS.map((p) => {
       const sold = stockOf(p) <= 0;
@@ -655,7 +822,9 @@ function renderPack() {
 
 // Actualiza los números en vivo sin volver a dibujar (así no se pierde el foco de los botones).
 function updatePack() {
-  const t = packTotals(), tiers = tiersAsc(), top = tiers[tiers.length - 1].min;
+  const tiers = tiersAsc();
+  if (!tiers.length) return;
+  const t = packTotals(), top = tiers[tiers.length - 1].min;
   $$("[data-pack]").forEach((box) => {
     $$("[data-pack-n]", box).forEach((s) => { s.textContent = pack[s.dataset.packN] || 0; });
     const set = (k, v) => { const el = $('[data-pk="' + k + '"]', box); if (el) el.textContent = v; };
@@ -668,24 +837,32 @@ function updatePack() {
   });
 }
 
+function packNotice(el, text) {
+  const notice = $("[data-pack-notice]", el.closest(".pack-card"));
+  if (!notice) return;
+  notice.textContent = text;
+  clearTimeout(packNotice.timer);
+  packNotice.timer = setTimeout(() => { notice.textContent = ""; }, 2800);
+}
+
 function addPackToCart(btn) {
   const t = packTotals();
-  if (!t.units) {                                  // pack vacío: solo avisa, no agrega nada
-    const notice = $("[data-pack-notice]", btn.closest(".pack-card"));
-    if (notice) {
-      notice.textContent = "Sumá al menos un producto al pack";
-      clearTimeout(addPackToCart.timer);
-      addPackToCart.timer = setTimeout(() => { notice.textContent = ""; }, 2800);
-    }
-    return;
-  }
-  Object.keys(pack).forEach((id) => { cart[id] = (cart[id] || 0) + pack[id]; delete pack[id]; });
+  if (!t.units) { packNotice(btn, "Sumá al menos un producto al pack"); return; }   // pack vacío: solo avisa
+  let capped = 0;
+  Object.keys(pack).forEach((id) => {
+    const max = stockOf(findProduct(id));
+    const wanted = (cart[id] || 0) + pack[id];
+    if (wanted > max) capped = max;                // por si el carrito cambió mientras armabas el pack
+    cart[id] = Math.min(wanted, max);
+    delete pack[id];
+  });
   saveCart();
   renderCart();
   updatePack();
   const badge = $("#cart-count");
   if (badge) { badge.classList.remove("bump"); void badge.offsetWidth; badge.classList.add("bump"); }
   openCart();                                      // muestra el pedido con el descuento aplicado
+  if (capped) showCartNotice(stockMsg(capped));
 }
 
 function setupPack() {
@@ -695,9 +872,16 @@ function setupPack() {
     if (q) {
       const id = q.dataset.id, p = findProduct(id);
       if (!p || stockOf(p) <= 0) return;
-      const n = Math.max(0, Math.min(99, (pack[id] || 0) + parseInt(q.dataset.packQty, 10)));
+      // Máximo del pack = stock menos lo que ya está en el pedido (sin stock definido: hasta 99).
+      const inCart = cart[id] || 0;
+      const max = Math.max(0, Math.min(99, stockOf(p) - inCart));
+      const wanted = (pack[id] || 0) + parseInt(q.dataset.packQty, 10);
+      const n = Math.max(0, Math.min(max, wanted));
       if (n) pack[id] = n; else delete pack[id];
       updatePack();
+      if (wanted > max && stockOf(p) !== Infinity) {
+        packNotice(q, stockMsg(stockOf(p)) + (inCart ? " (ya tenés " + inCart + " en tu pedido)" : ""));
+      }
       return;
     }
     const add = e.target.closest("[data-pack-add]");
@@ -761,6 +945,8 @@ document.addEventListener("DOMContentLoaded", () => {
   setupPromo();
   setupMenu();
   setupMarquee();
+  fillDiscountTexts();
+  setupTestimonials();
   renderProducts();
   loadCart();
   buildDrawer();
@@ -774,6 +960,10 @@ document.addEventListener("DOMContentLoaded", () => {
   setupParallax();
   setupPageTransitions();
   observeReveals();
+  // Si se llegó con un ancla (ej: index.html#pack desde el botón "Armá tu pack"),
+  // baja hasta ahí ahora que la barra y los productos ya ocupan su lugar.
+  const anchor = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  if (anchor) requestAnimationFrame(() => anchor.scrollIntoView({ block: "start" }));
   if (store(AGE_KEY) !== "yes") showAgeGate();
   const year = $("#year");
   if (year) year.textContent = new Date().getFullYear();
