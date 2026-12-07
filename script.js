@@ -19,7 +19,7 @@ const EXIT_URL = "https://www.google.com";
 // cuando no es así: es publicidad engañosa.
 // Si la fecha ya pasó, o si dejás PROMO_END = "", las cajitas del contador se ocultan
 // solas y la barra muestra solo los mensajes.
-const PROMO_END = "2026-12-20T23:59:00-03:00";   // EJEMPLO: poné la fecha real de tu promo
+const PROMO_END = "2026-12-10T14:00:00-03:00";   // promo de 72 hs: del 7/12 al 10/12 a las 14:00
 
 // Mensajes de la barra de promo. Rotan cada 5 segundos (con un fundido).
 // "{DESCUENTOS}" se reemplaza solo por el texto armado desde DISCOUNTS
